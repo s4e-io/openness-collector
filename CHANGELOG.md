@@ -7,6 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-28
+
+### Fixed
+
+- Windows: `powershell.exe` children get a PSModulePath without PowerShell 7's module folders. Started from PowerShell 7 (pwsh, or an SSH session whose shell is pwsh), every `Get-AuthenticodeSignature` of the file probes failed (`Microsoft.PowerShell.Security` could not be loaded) and `signature_status` read `error`.
+
 ## [0.10.0] - 2026-11-19
 
 ### Added
