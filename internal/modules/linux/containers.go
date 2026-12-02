@@ -30,7 +30,7 @@ const maxContainersInspect = 40
 type Containers struct{}
 
 func (m *Containers) ID() string          { return "containers" }
-func (m *Containers) Version() string     { return "1.3.0" }
+func (m *Containers) Version() string     { return "1.4.0" }
 func (m *Containers) Platforms() []string { return []string{"linux"} }
 
 func (m *Containers) Run(ctx context.Context) schema.ModuleResult {
@@ -131,7 +131,9 @@ func (m *Containers) Run(ctx context.Context) schema.ModuleResult {
 						ev["package_source"] = "runtime_cp"
 						// The copy succeeded, so a rootfs read error is moot.
 						perr = ""
-					} else if perr == "" {
+					} else if perr == "" || (containerPackagesError(perr) == nil && containerPackagesError(perr2) != nil) {
+						// An unread database found by the copy says more
+						// than a rootfs that was not visible.
 						perr = perr2
 					}
 				} else {
@@ -452,28 +454,10 @@ func readContainerPackages(ctx context.Context, rootfs string, limit int) ([]map
 	}
 	// rpm sqlite/bdb is harder; try rpm -qa --root if rpm exists (read-only)
 	if len(out) == 0 {
-		hasDB := hasRPMDatabase(rootfs)
-		if _, err := exec.LookPath("rpm"); err == nil {
-			stopped, err := streamCommandLines(ctx, func(line string) bool {
-				if len(out) >= limit {
-					return false
-				}
-				if p := parseRPMRootLine(line); p != nil {
-					out = append(out, p)
-				}
-				return true
-			}, "rpm", "--root", rootfs, "-qa", "--qf", `%{NAME}\t%{EPOCH}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n`)
-			truncated = stopped
-			if err != nil && len(out) == 0 {
-				if ctx.Err() != nil {
-					return nil, false, pkgErrRPMTimeout
-				}
-				if hasDB {
-					return nil, false, pkgErrReadFailed + ": rpm --root: " + truncateStr(err.Error(), 200)
-				}
-			}
-		} else if hasDB {
-			return nil, false, pkgErrRPMUnavailable + ": rpm database present but rpm is not installed on the host"
+		var rerr string
+		out, truncated, rerr = readRPMRoot(ctx, rootfs, limit, hasRPMDatabase(rootfs))
+		if rerr != "" {
+			return nil, false, rerr
 		}
 	}
 	if len(out) == 0 {
@@ -483,6 +467,39 @@ func readContainerPackages(ctx context.Context, rootfs string, limit int) ([]map
 		return nil, false, "no_package_database"
 	}
 	return out, truncated, readErr
+}
+
+// readRPMRoot lists the packages in the rpm database under root with the
+// host rpm (rpm --root, read-only). hasDB says an rpm database file is
+// known to be under root: only then are a missing rpm binary or a failing
+// rpm reported, as rpm_unavailable or package_read_failed. A non-empty
+// error string means no packages were returned.
+func readRPMRoot(ctx context.Context, root string, limit int, hasDB bool) ([]map[string]any, bool, string) {
+	if _, err := exec.LookPath("rpm"); err != nil {
+		if hasDB {
+			return nil, false, pkgErrRPMUnavailable + ": rpm database present but rpm is not installed on the host"
+		}
+		return nil, false, ""
+	}
+	var out []map[string]any
+	stopped, err := streamCommandLines(ctx, func(line string) bool {
+		if len(out) >= limit {
+			return false
+		}
+		if p := parseRPMRootLine(line); p != nil {
+			out = append(out, p)
+		}
+		return true
+	}, "rpm", "--root", root, "-qa", "--qf", `%{NAME}\t%{EPOCH}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n`)
+	if err != nil && len(out) == 0 {
+		if ctx.Err() != nil {
+			return nil, false, pkgErrRPMTimeout
+		}
+		if hasDB {
+			return nil, false, pkgErrReadFailed + ": rpm --root: " + truncateStr(err.Error(), 200)
+		}
+	}
+	return out, stopped, ""
 }
 
 // Package read error codes for a container whose package database is present
@@ -578,6 +595,18 @@ func readContainerPackagesViaCopy(ctx context.Context, bin, containerID string, 
 			break
 		}
 	}
+	// rpm: copy the database directories into a private root and list them
+	// with the same rpm --root call as a host-visible rootfs.
+	if len(out) == 0 {
+		root := filepath.Join(tmp, "rpmroot")
+		if copyRPMDatabase(ctx, bin, containerID, root) {
+			var rerr string
+			out, truncated, rerr = readRPMRoot(ctx, root, limit, true)
+			if rerr != "" {
+				return nil, false, rerr
+			}
+		}
+	}
 	if len(out) == 0 {
 		if readErr != "" {
 			return nil, false, readErr
@@ -585,6 +614,90 @@ func readContainerPackagesViaCopy(ctx context.Context, bin, containerID string, 
 		return nil, false, "no_package_database"
 	}
 	return out, truncated, readErr
+}
+
+// rpmDatabaseDirs are the rpm database directories relative to a root, in
+// the order they are copied out of a container.
+var rpmDatabaseDirs = []string{"var/lib/rpm", "usr/lib/sysimage/rpm"}
+
+// copyRPMDatabase copies the rpm database directories of a container into
+// root with the runtime CLI (read-only) and reports whether root now holds
+// an rpm database file (see rpmDatabasePaths). Symlinks that could lead
+// outside root are dropped. When only one of the two locations exists, the
+// other is linked to it so the host rpm finds the database whichever
+// location its %_dbpath names.
+func copyRPMDatabase(ctx context.Context, bin, containerID, root string) bool {
+	present := map[string]bool{}
+	for _, dir := range rpmDatabaseDirs {
+		dst := filepath.Join(root, filepath.FromSlash(dir))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+			return false
+		}
+		if err := procutil.Command(ctx, bin, "cp", containerID+":/"+dir, dst).Run(); err != nil {
+			continue
+		}
+		dropUnsafeSymlinks(root, dst)
+		if st, err := os.Stat(dst); err == nil && st.IsDir() {
+			present[dir] = true
+		}
+	}
+	if !hasRPMDatabase(root) {
+		return false
+	}
+	for _, dir := range rpmDatabaseDirs {
+		if present[dir] {
+			continue
+		}
+		for _, other := range rpmDatabaseDirs {
+			if other == dir || !present[other] {
+				continue
+			}
+			link := filepath.Join(root, filepath.FromSlash(dir))
+			if _, err := os.Lstat(link); err == nil {
+				break
+			}
+			target, err := filepath.Rel(filepath.Dir(link), filepath.Join(root, filepath.FromSlash(other)))
+			if err == nil {
+				_ = os.Symlink(target, link)
+			}
+			break
+		}
+	}
+	return hasRPMDatabase(root)
+}
+
+// dropUnsafeSymlinks removes symlinks copied out of a container so that
+// rpm --root never follows one onto a host file. The copied path itself may
+// stay a symlink when it is relative and resolves inside root (for example
+// /var/lib/rpm -> ../../usr/lib/sysimage/rpm on newer distributions); any
+// symlink below it is removed, since rpm database files are regular files.
+func dropUnsafeSymlinks(root, path string) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		target, err := os.Readlink(path)
+		if err != nil || filepath.IsAbs(target) || !withinRoot(root, filepath.Join(filepath.Dir(path), target)) {
+			_ = os.Remove(path)
+		}
+		return
+	}
+	if !fi.IsDir() {
+		return
+	}
+	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type()&fs.ModeSymlink != 0 {
+			_ = os.Remove(p)
+		}
+		return nil
+	})
+}
+
+// withinRoot reports whether the cleaned path p is root or below it.
+func withinRoot(root, p string) bool {
+	rel, err := filepath.Rel(root, filepath.Clean(p))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // parseDpkgStatus appends installed packages from a dpkg status stream to out

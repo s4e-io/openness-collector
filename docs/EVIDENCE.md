@@ -105,8 +105,9 @@ Each `containers` record describes one container. Fields added in `containers` 1
 | `os_release.pretty_name` | `PRETTY_NAME`. |
 | `os_release.source` | `rootfs` or `runtime_cp`: how the file was read. |
 | `os_release.source_file` | The path inside the container that was read. |
+| `package_source` | `rootfs` or `runtime_cp`: how the packages were read. Since `containers` 1.4.0 `runtime_cp` also covers rpm images (the rpm database directories copied out and listed with `rpm --root`). |
 | `packages_error` | Added in `containers` 1.3.0. Present when the container has a package database (rpm, dpkg or apk) that could not be read, so its packages are unknown rather than empty. Absent for images without a package database (scratch, distroless without dpkg data). |
-| `packages_error.code` | `rpm_timeout` (`rpm --root` did not finish before the deadline), `rpm_unavailable` (rpm database present, no `rpm` tool on the host), `package_read_failed` (the tool exited with an error, or a database file could not be opened or parsed). |
+| `packages_error.code` | `rpm_timeout` (`rpm --root` did not finish before the deadline), `rpm_unavailable` (rpm database present, in the rootfs or copied out, no `rpm` tool on the host), `package_read_failed` (the tool exited with an error, or a database file could not be opened or parsed). |
 | `packages_error.message` | Short human readable reason. |
 
 Keys missing from the file are left out. dpkg entries in a container's `packages` also carry `source_package` (the dpkg `Source` name, else the binary name) and `source_version` (the version in `Source: name (version)`, else null), like host packages.
