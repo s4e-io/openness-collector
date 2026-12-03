@@ -7,6 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-03
+
+### Added
+
+- `containers` 1.4.0: when a container's root filesystem is not visible to the collector (remote Docker socket, rootless runtimes), the packages of RPM images (Oracle Linux, Rocky Linux, AlmaLinux, RHEL, Amazon Linux, Fedora, openSUSE) are read through the runtime copy fallback (`docker cp` / `podman cp`, read only), as dpkg and apk images already were. Such a record carries `package_source` `runtime_cp`. Copied symlinks are dropped, so rpm never follows one onto a host file. An rpm database that cannot be read reports its own code (`rpm_unavailable`, `rpm_timeout`, `package_read_failed`) in `packages_error`.
+
 ## [0.10.1] - 2026-11-28
 
 ### Fixed
