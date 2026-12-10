@@ -15,6 +15,7 @@ import (
 // Overridable in tests so Run can stay hermetic (no live PowerShell / registry).
 var collectOSIdentity = readOSIdentityFromRegistry
 var collectOSViaPowerShellFn = collectOSViaPowerShell
+var observeDotNetFrameworkFn = observeWindowsDotNetFramework
 
 func (m *OSInventory) Run(ctx context.Context) schema.ModuleResult {
 	started := time.Now()
@@ -31,6 +32,9 @@ func (m *OSInventory) Run(ctx context.Context) schema.ModuleResult {
 	value["go_architecture"] = runtime.GOARCH
 	for k, v := range observeWindowsRebootPending() {
 		value[k] = v
+	}
+	if df := observeDotNetFrameworkFn(); df != nil {
+		value["dotnet_framework"] = df
 	}
 	rawOut := map[string]string{"source": source}
 	if b, err := json.Marshal(raw); err == nil {
