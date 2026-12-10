@@ -179,7 +179,7 @@ Entity id: `sw:<product_key>:<scope>:<hash(install_path)>` (stable across upgrad
 
 ## Windows modules: step by step
 
-### `os_inventory` (1.1.0)
+### `os_inventory` (1.3.0)
 
 Steps:
 
@@ -188,7 +188,13 @@ Steps:
 3. Detect hostname / FQDN / domain.
 4. Detect elevation (`admin` vs `user`).
 5. Read reboot-pending indicators.
-6. Emit OS inventory.
+6. Read .NET Framework servicing evidence into `dotnet_framework` (omitted when no .NET Framework is installed):
+   - `v4.release`: `HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full` `Release`, which names the 4.x product (4.8, 4.8.1, ...).
+   - `v4.version`: highest `4.*` file version among the DLLs in `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` (32-bit directory when there is no 64-bit one).
+   - `v35.installed` / `v35.version`: `NDP\v3.5` `Install`, and the highest `2.0.50727.*` file version in the `v2.0.50727` directory.
+
+   Microsoft ships .NET Framework fixes outside the Windows cumulative update and states each fix as a file version, so the OS build cannot answer them.
+7. Emit OS inventory.
 
 ### `hardware_inventory` (1.0.0)
 

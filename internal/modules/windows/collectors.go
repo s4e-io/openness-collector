@@ -83,7 +83,7 @@ func parsePSMajor(out string) (int, error) {
 type OSInventory struct{}
 
 func (m *OSInventory) ID() string          { return "os_inventory" }
-func (m *OSInventory) Version() string     { return "1.2.0" }
+func (m *OSInventory) Version() string     { return "1.3.0" }
 func (m *OSInventory) Platforms() []string { return []string{"windows"} }
 
 // Run is implemented in os_inventory.go (CIM → registry PS → native registry).
