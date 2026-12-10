@@ -7,6 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-10
+
+### Added
+
+- `os_inventory` (Windows) 1.3.0 emits `dotnet_framework`: the `NDP\v4\Full` `Release` value and the highest framework DLL file version of the 4.x line (`v4.release`, `v4.version`) and of the 3.5 line (`v35.installed`, `v35.version`). Microsoft ships .NET Framework fixes outside the Windows cumulative update and states them as file versions; the resolver compares them with this evidence. The key is omitted when no .NET Framework is installed.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added
