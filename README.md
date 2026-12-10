@@ -9,7 +9,7 @@ ports, users, security settings and the links between them.
 **This repo:** [github.com/s4e-io/openness-collector](https://github.com/s4e-io/openness-collector)  
 **Website and desktop app:** [getopenness.com](https://getopenness.com)
 
-Version: **0.11.0**  
+Version: **0.12.0**  
 Schema: **1.7.0**  
 License: [Apache License 2.0](LICENSE) (open source, developed and maintained by S4E)
 
