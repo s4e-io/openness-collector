@@ -7,6 +7,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-16
+
 ### Added
 
 - `software_inventory` **1.2.0**, catalog `2026.12.1`, schema 1.8.0 (additive): Oracle Database reports the Release Update level (for example `19.32.0`, `23.26.4`) instead of only the base release. Readers, in order: the highest `Database Release Update` / `Windows Database Bundle Patch` description in `inventory/oneoffs/*/etc/config/inventory.xml`, the highest bundle in `rdbms/admin/bundlefcp_DBBP.xml`, then `comps.xml`. When only `comps.xml` was readable the instance carries `gap: "update_level_unknown"`.
