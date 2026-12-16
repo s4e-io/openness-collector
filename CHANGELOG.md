@@ -13,6 +13,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Oracle homes from `/etc/oratab` and `/var/opt/oracle/oratab`; each distinct home is its own instance. Grid Infrastructure homes carry `role: "grid_infrastructure"`.
 - Catalog: `file_regex` readers accept a glob with `select: max` (highest version across all matches), a per-reader `gap`, `home_files` signals and `role_markers`. Instances gain an optional `role` field.
 
+### Security
+
+- Go toolchain 1.26.12: fixes the standard library `net/http` vulnerabilities GO-2026-7049, GO-2026-7051 and GO-2026-7052 that govulncheck reports for 1.26.11.
+
 ## [0.12.0] - 2026-12-10
 
 ### Added
