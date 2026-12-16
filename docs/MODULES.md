@@ -148,7 +148,7 @@ Steps:
 
 ---
 
-### `software_inventory` (1.1.0)
+### `software_inventory` (1.2.0)
 
 Catalog-driven detection of products that package managers describe poorly or
 not at all: database servers, web servers, TLS libraries, SSH, Java runtimes.
@@ -158,9 +158,9 @@ Steps:
 
 1. Load the embedded catalog (`internal/modules/swinv/catalog/*.yaml`, version in `catalog_version`).
 2. List running processes from `/proc` (pid, comm, exe link) and TCP listeners from `/proc/net/tcp*`.
-3. For each catalog entry on this platform, collect install candidates from path globs, matching process executables and (Windows) registry keys.
-4. For each candidate, run the entry's `version_readers`: `file_regex` (bounded binary scan), `zip_entry_regex` (jar/zip entry), `dir_names` / `file_regex` patch lists, `registry_value` and `pe_version` on Windows.
-5. Emit one `software_instance` per install path with `version`, `version_source`, all `version_candidates`, `patch_ids`, signals (paths, processes, ports, registry) and `confidence` (`direct` or `presence_only`).
+3. For each catalog entry on this platform, collect install candidates from path globs, `home_files` (shared files that list install directories, such as `/etc/oratab`; each distinct existing directory is one candidate), matching process executables and (Windows) registry keys.
+4. For each candidate, run the entry's `version_readers`: `file_regex` (bounded binary scan; the path may be a glob, and `select: max` reads every matching file and keeps the highest version by numeric dotted comparison), `zip_entry_regex` (jar/zip entry), `dir_names` / `file_regex` patch lists, `registry_value` and `pe_version` on Windows. Readers run in catalog order and the first hit is the reported version.
+5. Emit one `software_instance` per install path with `version`, `version_source`, all `version_candidates`, `patch_ids`, `role` (from the entry's `role_markers`, for example `grid_infrastructure`; `null` otherwise), signals (paths, processes, ports, registry) and `confidence` (`direct` or `presence_only`).
 6. On Linux, ask the package databases which package owns each instance's files, in one lookup for all instances (dpkg file lists, apk installed database, one `rpm -qf`), and set `owner_package` / `owner_package_status`.
 7. Emit `software_inventory_summary` first (catalog version, counts, caps, `owner_managers`).
 
@@ -168,6 +168,8 @@ Honesty:
 
 - No product binary is ever executed (`nginx -v`, `sqlplus`, `opatch` are not run). Versions come from files, archives and registry only.
 - A product seen without a readable version is still reported, with `version: null`, `gap: "version_unreadable"` and `confidence: "presence_only"`.
+- A version that is real but known to be incomplete keeps `confidence: "direct"` and carries the reader's `gap`. Oracle Database: when only `comps.xml` was readable the version is the base release (`19.0.0.0.0`) and `gap` is `update_level_unknown`.
+- Oracle Database Release Update level: read first from `inventory/oneoffs/*/etc/config/inventory.xml` (`Database Release Update : 19.32.0.0.251021`, `Database Release Update Revision : ...`, or on Windows `Windows Database Bundle Patch : ...`; highest wins, OJVM patches do not match), then from `rdbms/admin/bundlefcp_DBBP.xml` (highest `<bundle description="23.26.4.0.0DBRU">`, which also covers homes with the RU built in), then `comps.xml`. The value keeps the first three fields (`19.32.0`, `23.26.4`) so it compares with advisory ranges; the trailing date field is dropped. Homes also come from `/etc/oratab` and `/var/opt/oracle/oratab`; a Grid Infrastructure home is its own instance with `role: "grid_infrastructure"`.
 - `catalog_verified: false` on an instance means the catalog entry was written from vendor documentation and has not been exercised against a real install (Oracle Database, SQL Server at the time of writing). Treat its readers as unproven.
 - Distro-packaged copies (for example `mysql-server` from apt) are also in `packages`; `software_inventory` adds the non-packaged installs and the version string actually embedded in the binary.
 - `owner_package` is a fact, not a verdict. An instance owned by a package is the same software the `packages` record describes; whether to evaluate it once or twice is the consumer's call. `not_checked` is never reported as `not_owned`.
@@ -338,7 +340,7 @@ Steps:
 
 ---
 
-### `software_inventory` (1.1.0)
+### `software_inventory` (1.2.0)
 
 Same module and catalog as Linux (see 10.15). Windows specifics:
 

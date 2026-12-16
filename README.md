@@ -10,7 +10,7 @@ ports, users, security settings and the links between them.
 **Website and desktop app:** [getopenness.com](https://getopenness.com)
 
 Version: **0.12.0**  
-Schema: **1.7.0**  
+Schema: **1.8.0**  
 License: [Apache License 2.0](LICENSE) (open source, developed and maintained by S4E)
 
 The collector does **not** decide if something is vulnerable, does not match CVEs or OVAL,

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- UNVERIFIED FIXTURE: layout follows Oracle OPatch documentation for
+     ORACLE_HOME/inventory/oneoffs/<patch>/etc/config/inventory.xml; it was
+     not copied from a real patched home. Patch numbers are placeholders. -->
+<oneoff_inventory>
+  <opack_version>12.2.0.1.47</opack_version>
+  <reference_id number="36233263"/>
+  <unique_patch_id>26000001</unique_patch_id>
+  <date_of_patch year="2023" month="Oct" day="15" time="10:00:00 hrs" zone="GMT"/>
+  <base_bugs>
+    <bug number="36233263" description="Database Release Update : 19.21.0.0.231017"/>
+  </base_bugs>
+  <required_components>
+    <component internal_name="oracle.rdbms" version="19.0.0.0.0" opt_req="R"/>
+  </required_components>
+  <os_platforms>
+    <platform name="Linux x86-64" id="226"/>
+  </os_platforms>
+  <instance_shutdown>true</instance_shutdown>
+  <online_rac_installable>true</online_rac_installable>
+  <desc>Database Release Update : 19.21.0.0.231017 (36233263)</desc>
+</oneoff_inventory>

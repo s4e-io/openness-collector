@@ -1,6 +1,6 @@
 # Known limitations
 
-Current product versions in code: collector **0.12.0**, schema **1.7.0**.
+Current product versions in code: collector **0.12.0**, schema **1.8.0**.
 
 Honest scope for assessors. A `collection.status=complete` result means selected modules finished without reported errors. It does **not** mean every possible OS surface was covered.
 
@@ -21,6 +21,7 @@ Honest scope for assessors. A `collection.status=complete` result means selected
 - **APT highest-in-lists versions** come from parsing `/var/lib/apt/lists` only (`apt-get` / `apt-cache` are not executed). Stale lists: `lists_updated_at` (list file mtime) and `apt_update_success_at` (`/var/lib/apt/periodic/update-success-stamp` when present).
 - **Livepatch / snap / offline wsusscn2** are not in 0.5.0 batch-1; absent livepatch surfaces as `null` + gap in a later module.
 - **`software_inventory` catalog is small and host-scope only** (databases, web servers, OpenSSL, OpenSSH, Java). Entries marked `catalog_verified: false` (Oracle Database, SQL Server) follow vendor documentation and were not exercised on a real install. MongoDB on Linux is presence-only (no honest version string in `mongod`; use `packages`). Container roots are not scanned by this module yet.
+- **Oracle Database Release Update level** (`software_inventory`): the `bundlefcp_DBBP.xml` reader was checked on the Oracle Database Free 26ai image (23.26.4). The oneoff `inventory.xml` reader (`Database Release Update : ...`, Windows `Windows Database Bundle Patch : ...`) follows Oracle documentation and has not been seen on a real patched 19c or 21c home. Homes inside containers are not scanned (host root only). Only versions Oracle still lists in advisories are a target; 11g, 12c and 18c homes may be detected but their version strings were not checked. A home listed only in `oratab` whose directory does not exist is skipped. Grid Infrastructure homes are recognised by `crs/install/rootcrs.sh` or `bin/ohasd`, not by the `+ASM` SID. Process and port signals inside a container may be empty without `CAP_SYS_PTRACE` (exe links and other users' fds are unreadable).
 
 ## Linux evidence chain
 
