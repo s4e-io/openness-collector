@@ -152,7 +152,7 @@ func TestDetectOnFakeRoot(t *testing.T) {
 		t.Fatalf("nginx ports: %v", ports)
 	}
 	ora := byKey["oracle-database"]
-	if ora == nil || ora["version"] != "19.0.0.0.0" {
+	if ora == nil || ora["version"] != "19.0.0.0.0" || ora["gap"] != "update_level_unknown" || ora["confidence"] != confidenceDirect {
 		t.Fatalf("oracle: %v", ora)
 	}
 	if ids := ora["patch_ids"].([]string); len(ids) != 2 || ids[0] != "35320081" {
@@ -336,5 +336,200 @@ func TestResolveOwners(t *testing.T) {
 	win := []instance{{paths: []string{owned}}}
 	if resolveOwners(context.Background(), "windows", root, win); win[0].ownerStatus != ownerNotChecked {
 		t.Fatalf("windows: %v", win[0].ownerStatus)
+	}
+}
+
+// oracleFixture writes files under root. Contents in testdata/oracle follow
+// Oracle documentation for oneoff inventory.xml (unverified on a real patched
+// home) and the bundlefcp_DBBP.xml layout seen on the Oracle Database Free
+// 26ai image.
+func oracleFixture(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, content := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func readFixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "oracle", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func oracleProduct(t *testing.T) Product {
+	t.Helper()
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range cat {
+		if p.ProductKey == "oracle-database" {
+			return p
+		}
+	}
+	t.Fatal("oracle-database not in catalog")
+	return Product{}
+}
+
+const oracleComps19 = `<COMP NAME="oracle.server" VER="19.0.0.0.0" BUILD_NUMBER="0" REP_VER="0.0.0.0.0" RELEASE="Production"/>`
+
+func TestOracleReleaseUpdateWins(t *testing.T) {
+	root := t.TempDir()
+	home := "u01/app/oracle/product/19.0.0/dbhome_1"
+	oracleFixture(t, root, map[string]string{
+		home + "/inventory/ContentsXML/comps.xml":                         oracleComps19,
+		home + "/inventory/oneoffs/36233263/etc/config/inventory.xml":     readFixture(t, "oneoff_ru_19.21.xml"),
+		home + "/inventory/oneoffs/38291812/etc/config/inventory.xml":     readFixture(t, "oneoff_ru_19.32.xml"),
+		home + "/inventory/oneoffs/38194382/etc/config/inventory.xml":     readFixture(t, "oneoff_ojvm_19.32.xml"),
+		home + "/inventory/oneoffs/38291812/etc/config/actions.xml":       "<actions/>",
+		home + "/inventory/oneoffs/12345678/etc/config/inventory.xml.bak": "Database Release Update : 19.99.0.0.991231",
+	})
+	ins := detect(oracleProduct(t), "host", root, "linux", nil, nil)
+	if len(ins) != 1 {
+		t.Fatalf("want one home, got %d", len(ins))
+	}
+	v := ins[0].value()
+	if v["version"] != "19.32.0" || v["gap"] != nil || v["confidence"] != confidenceDirect {
+		t.Fatalf("version %v gap %v", v["version"], v["gap"])
+	}
+	src := v["version_source"].(versionHit)
+	if !strings.HasSuffix(src.Path, filepath.Join("38291812", "etc", "config", "inventory.xml")) {
+		t.Fatalf("source %s", src.Path)
+	}
+	cands := v["version_candidates"].([]versionHit)
+	if len(cands) < 2 || cands[len(cands)-1].Value != "19.0.0.0.0" {
+		t.Fatalf("comps.xml must stay as a candidate: %v", cands)
+	}
+	if ids := v["patch_ids"].([]string); len(ids) != 4 {
+		t.Fatalf("patch ids %v", ids)
+	}
+}
+
+func TestOracleOnlyCompsIsUpdateLevelUnknown(t *testing.T) {
+	root := t.TempDir()
+	oracleFixture(t, root, map[string]string{
+		"opt/oracle/product/19c/dbhome_1/inventory/ContentsXML/comps.xml": oracleComps19,
+	})
+	ins := detect(oracleProduct(t), "host", root, "linux", nil, nil)
+	if len(ins) != 1 {
+		t.Fatalf("want one home, got %d", len(ins))
+	}
+	v := ins[0].value()
+	if v["version"] != "19.0.0.0.0" || v["gap"] != "update_level_unknown" {
+		t.Fatalf("version %v gap %v", v["version"], v["gap"])
+	}
+}
+
+func TestOracleBundleFixControlFile(t *testing.T) {
+	root := t.TempDir()
+	home := "opt/oracle/product/26ai/dbhomeFree"
+	oracleFixture(t, root, map[string]string{
+		home + "/inventory/ContentsXML/comps.xml": `<COMP NAME="oracle.server" VER="23.0.0.0.0" BUILD_NUMBER="0"/>`,
+		home + "/rdbms/admin/bundlefcp_DBBP.xml":  readFixture(t, "bundlefcp_DBBP_23.26.xml"),
+	})
+	v := detect(oracleProduct(t), "host", root, "linux", nil, nil)[0].value()
+	if v["version"] != "23.26.4" || v["gap"] != nil {
+		t.Fatalf("version %v gap %v", v["version"], v["gap"])
+	}
+}
+
+func TestOracleWindowsBundlePatch(t *testing.T) {
+	root := t.TempDir()
+	home := "app/oracle/product/19.0.0/dbhome_1"
+	oracleFixture(t, root, map[string]string{
+		home + "/inventory/ContentsXML/comps.xml":                     oracleComps19,
+		home + "/inventory/oneoffs/38330000/etc/config/inventory.xml": readFixture(t, "oneoff_winbp_19.32.xml"),
+	})
+	ins := detect(oracleProduct(t), "host", root, "windows", nil, nil)
+	if len(ins) != 1 {
+		t.Fatalf("want one home, got %d", len(ins))
+	}
+	if v := ins[0].value(); v["version"] != "19.32.0" || v["gap"] != nil {
+		t.Fatalf("version %v gap %v", v["version"], v["gap"])
+	}
+}
+
+func TestOracleOratabHomes(t *testing.T) {
+	root := t.TempDir()
+	dbA := "u01/app/oracle/product/19.0.0/dbhome_1"
+	dbB := "data/oracle/21c/dbhome_2"
+	grid := "u01/app/19.0.0/grid"
+	oracleFixture(t, root, map[string]string{
+		"etc/oratab": "#\n# This file is used by ORACLE utilities.\n#   $ORACLE_SID:$ORACLE_HOME:<N|Y>:\n\n" +
+			"ORCL:/" + dbA + ":Y\n" +
+			"ORCL2:/" + dbA + "/:N\n" +
+			"CDB21:/" + dbB + ":N\n" +
+			"+ASM:/" + grid + ":N\n" +
+			"GONE:/nonexistent/home:N\n" +
+			"   # indented comment:/" + dbB + ":N\n",
+		dbA + "/inventory/ContentsXML/comps.xml":                     oracleComps19,
+		dbA + "/inventory/oneoffs/38291812/etc/config/inventory.xml": readFixture(t, "oneoff_ru_19.32.xml"),
+		dbB + "/inventory/ContentsXML/comps.xml":                     `<COMP NAME="oracle.server" VER="21.0.0.0.0"/>`,
+		grid + "/inventory/ContentsXML/comps.xml":                    oracleComps19,
+		grid + "/crs/install/rootcrs.sh":                             "#!/bin/sh",
+	})
+	ins := detect(oracleProduct(t), "host", root, "linux", nil, nil)
+	byPath := map[string]map[string]any{}
+	for _, in := range ins {
+		byPath[strings.TrimPrefix(in.installPath, root+string(filepath.Separator))] = in.value()
+	}
+	if len(byPath) != 3 {
+		t.Fatalf("want 3 distinct homes, got %v", keysOf(byPath))
+	}
+	a := byPath[filepath.FromSlash(dbA)]
+	if a == nil || a["version"] != "19.32.0" || a["role"] != nil {
+		t.Fatalf("db home A: %v", a)
+	}
+	if paths := a["signals"].(map[string]any)["paths"].([]string); len(paths) < 2 {
+		t.Fatalf("home A should carry path glob and oratab signals: %v", paths)
+	}
+	b := byPath[filepath.FromSlash(dbB)]
+	if b == nil || b["version"] != "21.0.0.0.0" || b["gap"] != "update_level_unknown" {
+		t.Fatalf("db home B (oratab only): %v", b)
+	}
+	g := byPath[filepath.FromSlash(grid)]
+	if g == nil || g["role"] != "grid_infrastructure" {
+		t.Fatalf("grid home: %v", g)
+	}
+}
+
+func keysOf(m map[string]map[string]any) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func TestCompareVersions(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"19.32.0", "19.21.0", 1},
+		{"19.4.0", "19.32.0", -1},
+		{"23.26.4", "23.26.4.0", 0},
+		{"23.5.0", "23.26.3", -1},
+	}
+	for _, c := range cases {
+		if got := compareVersions(c.a, c.b); got != c.want {
+			t.Errorf("compare(%s,%s)=%d want %d", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func TestSelectMaxOnlyOnFileRegex(t *testing.T) {
+	r := Reader{Type: "dir_names", Path: "x/*", Pattern: "(x)", Select: "max"}
+	if err := compileReader(&r); err == nil {
+		t.Fatal("select: max must be rejected on dir_names")
 	}
 }

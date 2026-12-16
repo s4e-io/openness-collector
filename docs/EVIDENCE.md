@@ -1,6 +1,6 @@
 # The `.openness` evidence file
 
-What a `.openness` file contains, how records are shaped and how integrity is checked. Schema version: **1.7.0**.
+What a `.openness` file contains, how records are shaped and how integrity is checked. Schema version: **1.8.0**.
 
 [Back to README](../README.md)
 
@@ -12,7 +12,7 @@ A `.openness` file is JSON.
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | Document schema (now `1.7.0`) |
+| `schema_version` | Document schema (now `1.8.0`) |
 | `collector` | Tool name, version, build id, osquery version |
 | `collection` | Run id, times, privilege, status, partial flag |
 | `asset` | Hostname, machine id, platform, arch |
@@ -156,6 +156,12 @@ A field that was not observed is `null`, and `basis` lists only the observations
 | `not_checked` | No package database on the host (or not Linux), or the instance has no regular file to ask about; `owner_package` is `null` |
 
 `entity_id` equals the entity id of the same package in `packages`, or `null` when version or architecture could not be read. Only regular files are asked about (path signals and process executables), because packages share directories. The summary record lists the databases that were read in `owner_managers`.
+
+### Software instance role and incomplete versions (schema 1.8.0)
+
+**`role`** on every `software_instance`: `null`, or the role named by the catalog entry's `role_markers` when the marker path exists under the install location. Oracle Database uses `grid_infrastructure` for a Grid Infrastructure home (`crs/install/rootcrs.sh` or `bin/ohasd`), which also carries the database Release Update but is not a database home.
+
+**`gap`** on a `software_instance` with `confidence: "direct"`: `null`, or a reader-defined value saying the version is real but incomplete. Oracle Database sets `update_level_unknown` when only the base release from `comps.xml` (`19.0.0.0.0`) was readable and no Release Update level was found. `version_unreadable` with `confidence: "presence_only"` is unchanged.
 
 ### Remediation-oriented observation fields (schema 1.4.0)
 

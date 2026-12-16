@@ -27,16 +27,53 @@ products:
       registry:
         - key: 'HKLM\SOFTWARE\ORACLE\KEY_*'
           install_path_value: ORACLE_HOME
+      # SID:ORACLE_HOME:Y|N lines; every distinct existing home is one instance.
+      home_files:
+        - path: "etc/oratab"
+          pattern: '^[^#:]*:([^:]+):'
+          platforms: [linux]
+        - path: "var/opt/oracle/oratab"
+          pattern: '^[^#:]*:([^:]+):'
+          platforms: [linux]
+      # Grid Infrastructure homes are reported with role grid_infrastructure.
+      role_markers:
+        - path: "crs/install/rootcrs.sh"
+          role: grid_infrastructure
+        - path: "bin/ohasd"
+          role: grid_infrastructure
     version_readers:
-      # Local OUI inventory inside ORACLE_HOME (documented layout, unverified).
+      # Release Update level from the applied patch descriptions, for example
+      # "Database Release Update : 19.32.0.0.251021" or, on Windows,
+      # "Windows Database Bundle Patch : 19.32.0.0.251021". The value keeps
+      # the first three fields (19.32.0) so it compares with advisory ranges;
+      # the trailing date field is dropped. Format from Oracle documentation,
+      # not yet seen on a real patched home.
+      - type: file_regex
+        path: "inventory/oneoffs/*/etc/config/inventory.xml"
+        pattern: '(?:Database Release Update(?: Revision)?|Windows Database Bundle Patch)\s*:\s*([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+\.[0-9]+'
+        select: max
+        max_bytes: 1048576
+      # Fix-control bundle list shipped with each Release Update; the highest
+      # bundle is the RU the home's files come from. Seen on the Oracle
+      # Database Free 26ai image, where the RU is built in and no oneoff exists:
+      # <bundle id="261020" description="23.26.4.0.0DBRU">
+      - type: file_regex
+        path: "rdbms/admin/bundlefcp_DBBP.xml"
+        pattern: '<bundle id="[0-9]+" description="([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+\.[0-9]+'
+        select: max
+        max_bytes: 8388608
+      # Local OUI inventory: base release only (19.0.0.0.0), so the update
+      # level stays unknown when nothing above matched.
       - type: file_regex
         path: "inventory/ContentsXML/comps.xml"
         pattern: '<COMP NAME="oracle\.server" VER="([0-9][0-9.]+)"'
         max_bytes: 8388608
+        gap: update_level_unknown
       - type: file_regex
         path: "inventory/ContentsXML/comps.xml"
         pattern: '<COMP NAME="oracle\.rdbms" VER="([0-9][0-9.]+)"'
         max_bytes: 8388608
+        gap: update_level_unknown
     patch_readers:
       - type: dir_names
         path: "inventory/oneoffs/*"

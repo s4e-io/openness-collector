@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- Trimmed copy of ORACLE_HOME/rdbms/admin/bundlefcp_DBBP.xml from the
+     Oracle Database Free 26ai image (gvenzl/oracle-free:full, 2026-12-16):
+     header, bug lists shortened, bundle ids and descriptions as found. -->
+<bundlefcp version="23.1.0.0.0" series="Database Release Update">
+  <bundle id="240416" description="23.4.0.0.0">
+    <fcbuglist>
+     <bug id="36457098">
+       <fix_control default_value="1">36457098</fix_control>
+     </bug>
+    </fcbuglist>
+  </bundle>
+  <bundle id="251021" description="23.26.0.0.0DBRU">
+  </bundle>
+  <bundle id="260120" description="23.26.1.0.0DBRU">
+  </bundle>
+  <bundle id="260421" description="23.26.2.0.0DBRU">
+  </bundle>
+  <bundle id="260721" description="23.26.3.0.0DBRU">
+  </bundle>
+  <bundle id="261020" description="23.26.4.0.0DBRU">
+  </bundle>
+</bundlefcp>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -29,7 +30,7 @@ const (
 type SoftwareInventory struct{}
 
 func (m *SoftwareInventory) ID() string          { return "software_inventory" }
-func (m *SoftwareInventory) Version() string     { return "1.1.0" }
+func (m *SoftwareInventory) Version() string     { return "1.2.0" }
 func (m *SoftwareInventory) Platforms() []string { return []string{"linux", "windows"} }
 
 type procInfo struct {
@@ -60,6 +61,7 @@ type instance struct {
 	// says whether ownership was checked (see the ownerStatus constants).
 	owner       *pkgowner.Owner
 	ownerStatus string
+	role        string
 }
 
 func (m *SoftwareInventory) Run(ctx context.Context) schema.ModuleResult {
@@ -164,6 +166,17 @@ func detect(p Product, scope, root, goos string, procs []procInfo, ports map[int
 			in.paths = append(in.paths, hit)
 		}
 	}
+	for i := range p.Signals.HomeFiles {
+		h := &p.Signals.HomeFiles[i]
+		if !h.supports(goos) {
+			continue
+		}
+		file, dirs := homeFileDirs(root, h)
+		for _, dir := range dirs {
+			in := get(dir)
+			in.paths = append(in.paths, file)
+		}
+	}
 	if goos == "windows" {
 		for _, sig := range p.Signals.Registry {
 			for _, h := range registryHits(sig) {
@@ -198,10 +211,25 @@ func detect(p Product, scope, root, goos string, procs []procInfo, ports map[int
 	for _, key := range order {
 		in := byPath[key]
 		in.ports = ownedPorts(p.Signals.Ports, ports, in.procs)
+		in.role = roleFor(p.Signals.RoleMarkers, in.installPath)
 		readVersions(in, goos)
 		out = append(out, *in)
 	}
 	return out
+}
+
+// roleFor returns the role of the first marker that exists under the
+// install location, or "" when none does.
+func roleFor(markers []RoleMarker, installPath string) string {
+	if strings.HasPrefix(installPath, "registry:") || strings.HasPrefix(installPath, "process:") {
+		return ""
+	}
+	for _, m := range markers {
+		if _, err := os.Stat(filepath.Join(installPath, m.Path)); err == nil {
+			return m.Role
+		}
+	}
+	return ""
 }
 
 // ownedPorts returns the catalog ports that one of procs is listening on.
@@ -279,9 +307,15 @@ func runReader(in *instance, r Reader, goos string) []versionHit {
 			}
 		}
 	case "file_regex":
+		if r.Select == "max" {
+			if v, path, ok := fileRegexMax(readerTargetsN(in, r, maxSelectMatches), &r); ok {
+				out = append(out, versionHit{Source: r.Type, Path: path, Value: v, gap: r.Gap})
+			}
+			break
+		}
 		for _, target := range readerTargets(in, r) {
 			if v, ok := fileRegexFirst(target, &r); ok {
-				out = append(out, versionHit{Source: r.Type, Path: target, Value: v})
+				out = append(out, versionHit{Source: r.Type, Path: target, Value: v, gap: r.Gap})
 				break
 			}
 		}
@@ -309,17 +343,19 @@ func runReader(in *instance, r Reader, goos string) []versionHit {
 // readerTargets expands the reader path. Relative paths resolve under the
 // install dir; patterns starting with "/" resolve under the scan root (for
 // shared files such as /etc/oratab or system libraries).
-func readerTargets(in *instance, r Reader) []string {
+func readerTargets(in *instance, r Reader) []string { return readerTargetsN(in, r, maxGlobMatches) }
+
+func readerTargetsN(in *instance, r Reader, limit int) []string {
 	if r.Path == "" {
 		return nil
 	}
 	if strings.HasPrefix(r.Path, "/") || strings.HasPrefix(r.Path, `\`) {
-		return globUnder(in.root, r.Path)
+		return globUnderN(in.root, r.Path, limit)
 	}
 	if strings.HasPrefix(in.installPath, "registry:") || strings.HasPrefix(in.installPath, "process:") {
 		return nil
 	}
-	return globUnder(in.installPath, r.Path)
+	return globUnderN(in.installPath, r.Path, limit)
 }
 
 func (in instance) value() map[string]any {
@@ -331,7 +367,7 @@ func (in instance) value() map[string]any {
 		version = in.versions[0].Value
 		versionSource = in.versions[0]
 		confidence = confidenceDirect
-		gap = nil
+		gap = nullIfEmpty(in.versions[0].gap)
 	}
 	procs := make([]map[string]any, 0, len(in.procs))
 	for _, p := range in.procs {
@@ -374,6 +410,7 @@ func (in instance) value() map[string]any {
 		"confidence":         confidence,
 		"gap":                gap,
 		"running":            len(in.procs) > 0,
+		"role":               nullIfEmpty(in.role),
 		"signals": map[string]any{
 			"paths":     paths,
 			"processes": procs,

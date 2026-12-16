@@ -7,6 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `software_inventory` **1.2.0**, catalog `2026.12.1`, schema 1.8.0 (additive): Oracle Database reports the Release Update level (for example `19.32.0`, `23.26.4`) instead of only the base release. Readers, in order: the highest `Database Release Update` / `Windows Database Bundle Patch` description in `inventory/oneoffs/*/etc/config/inventory.xml`, the highest bundle in `rdbms/admin/bundlefcp_DBBP.xml`, then `comps.xml`. When only `comps.xml` was readable the instance carries `gap: "update_level_unknown"`.
+- Oracle homes from `/etc/oratab` and `/var/opt/oracle/oratab`; each distinct home is its own instance. Grid Infrastructure homes carry `role: "grid_infrastructure"`.
+- Catalog: `file_regex` readers accept a glob with `select: max` (highest version across all matches), a per-reader `gap`, `home_files` signals and `role_markers`. Instances gain an optional `role` field.
+
 ## [0.12.0] - 2026-12-10
 
 ### Added
