@@ -7,6 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-23
+
+### Changed
+
+- `containers` **1.4.1**: inspects up to 500 containers per runtime (was 40), stopped ones included. Hosts with more than 40 containers had the rest left out with `record_limit`. The 100,000 package budget across containers and the module timeout still bound the run; on a timeout the containers already read are kept.
+
 ## [0.13.0] - 2026-12-16
 
 ### Added

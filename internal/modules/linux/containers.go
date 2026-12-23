@@ -24,13 +24,13 @@ import (
 // evidence file stays under its size limit.
 const maxContainerPackages = maxPackages
 const maxContainerPackagesTotal = 100000
-const maxContainersInspect = 40
+const maxContainersInspect = 500
 
 // Containers inventories Docker/Podman/containerd without mutating runtime state.
 type Containers struct{}
 
 func (m *Containers) ID() string          { return "containers" }
-func (m *Containers) Version() string     { return "1.4.0" }
+func (m *Containers) Version() string     { return "1.4.1" }
 func (m *Containers) Platforms() []string { return []string{"linux"} }
 
 func (m *Containers) Run(ctx context.Context) schema.ModuleResult {
