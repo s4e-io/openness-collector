@@ -7,6 +7,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `applications` (Windows) **1.5.0**: per-user installs are read from every loaded user hive (`HKEY_USERS\<SID>`), not only from the account running the scan. A scan elevated with another admin account, or run as SYSTEM, missed the signed-in user's per-user apps (winget portable packages, user-scope MSI and Squirrel installs). The current user's entries keep their ids; other users' ids carry the SID.
+
 ## [0.13.1] - 2026-12-23
 
 ### Changed
