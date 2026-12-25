@@ -2,7 +2,7 @@ package version
 
 // Values are overridden at link time by Go ldflags in CI and scripts/build.sh.
 var (
-	Version = "0.13.1"
+	Version = "0.13.2"
 	Commit  = "unknown"
 	Date    = "unknown"
 )
