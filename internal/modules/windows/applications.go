@@ -10,7 +10,7 @@ import (
 )
 
 // Applications collects multi-source Windows application inventory (not Win32_Product crawl).
-func (m *Applications) Version() string { return "1.4.0" }
+func (m *Applications) Version() string { return "1.5.0" }
 
 func (m *Applications) Run(ctx context.Context) schema.ModuleResult {
 	started := time.Now()
@@ -60,21 +60,31 @@ foreach ($p in @(
   }
 }
 
-# Per-user uninstall
-Get-ChildItem 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' -EA SilentlyContinue | ForEach-Object {
-  $props = Get-ItemProperty $_.PSPath
-  if (-not $props.DisplayName) { return }
-  $versions = @()
-  if ($props.DisplayVersion) { $versions += [PSCustomObject]@{ source='uninstall_registry_user'; value=$props.DisplayVersion; observed_at=(Get-Date).ToUniversalTime().ToString('o') } }
-  Add-App ([PSCustomObject]@{
-    entity_type='application'; entity_id=('app:uninstall_user:' + $_.PSChildName)
-    product_name=$props.DisplayName; normalized_name=$props.DisplayName.ToLowerInvariant()
-    display_version=$props.DisplayVersion; publisher=$props.Publisher
-    install_scope='user'; architecture='unknown'; install_location=$props.InstallLocation
-    key=$_.PSChildName; view='HKCU'; display_icon=$props.DisplayIcon
-    product_code= if ($_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$') { $_.PSChildName } else { $null }
-    registry_paths=@($props.PSPath); source_type='uninstall_registry_user'; version_evidence=$versions
-  })
+# Per-user uninstall: every loaded user hive, not only the account running the scan. An
+# elevated scan from another admin account, or one run as SYSTEM, would otherwise miss the
+# signed-in user's per-user installs (winget portable packages, user-scope MSI and Squirrel
+# apps). The current user's entries keep their old id so findings stay stable across scans.
+$selfSid = try { [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { $null }
+$userHives = @(Get-ChildItem 'Registry::HKEY_USERS' -EA SilentlyContinue | Where-Object { $_.PSChildName -match '^S-1-5-21-[0-9-]+$' } | ForEach-Object { $_.PSChildName })
+if ($userHives.Count -eq 0 -and $selfSid) { $userHives = @($selfSid) }
+foreach ($sid in $userHives) {
+  $root = if ($sid -eq $selfSid) { 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' } else { "Registry::HKEY_USERS\$sid\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" }
+  $idPrefix = if ($sid -eq $selfSid) { 'app:uninstall_user:' } else { 'app:uninstall_user:' + $sid + ':' }
+  Get-ChildItem $root -EA SilentlyContinue | ForEach-Object {
+    $props = Get-ItemProperty $_.PSPath
+    if (-not $props.DisplayName) { return }
+    $versions = @()
+    if ($props.DisplayVersion) { $versions += [PSCustomObject]@{ source='uninstall_registry_user'; value=$props.DisplayVersion; observed_at=(Get-Date).ToUniversalTime().ToString('o') } }
+    Add-App ([PSCustomObject]@{
+      entity_type='application'; entity_id=($idPrefix + $_.PSChildName)
+      product_name=$props.DisplayName; normalized_name=$props.DisplayName.ToLowerInvariant()
+      display_version=$props.DisplayVersion; publisher=$props.Publisher
+      install_scope='user'; architecture='unknown'; install_location=$props.InstallLocation
+      key=$_.PSChildName; view='HKCU'; display_icon=$props.DisplayIcon
+      product_code= if ($_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$') { $_.PSChildName } else { $null }
+      registry_paths=@($props.PSPath); source_type='uninstall_registry_user'; version_evidence=$versions
+    })
+  }
 }
 
 # AppX / MSIX (no mutation)
