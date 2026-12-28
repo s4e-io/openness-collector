@@ -208,6 +208,7 @@ jobs:
           - debian:12
           - rockylinux/rockylinux:9
           - almalinux:9
+          - oraclelinux:9
           - amazonlinux:2023
           - opensuse/leap:15
           - alpine:3.20
