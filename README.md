@@ -476,6 +476,7 @@ with the system's own tools (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#end-t
 | Ubuntu 20.04, 22.04, 24.04 | Container |
 | Debian 12 | Container |
 | Rocky Linux 9, AlmaLinux 9 | Container |
+| Oracle Linux 9 (8 and 10 in the nightly) | Container |
 | Amazon Linux 2023 | Container |
 | openSUSE Leap 15 | Container |
 | Alpine 3.20 | Container |

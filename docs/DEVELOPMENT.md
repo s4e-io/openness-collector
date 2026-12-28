@@ -103,7 +103,7 @@ go run ./cmd/openness-collector self-test
 `tools/hostcheck` runs the built binary on a real host and checks the evidence against the
 host's own tools. CI (`e2e-*` jobs in `.github/workflows/ci.yml`) runs it on `ubuntu-latest`
 (as root), on `windows-latest`, and inside containers of Ubuntu 20.04/22.04/24.04, Debian 12,
-Rocky 9, Alma 9, Amazon Linux 2023, openSUSE Leap 15 and Alpine 3.20.
+Rocky 9, Alma 9, Oracle Linux 9, Amazon Linux 2023, openSUSE Leap 15 and Alpine 3.20.
 
 What it checks:
 
@@ -159,7 +159,7 @@ Current values: see `VERSION` and `SchemaVersion` (schema **1.8.0**).
 GitHub Actions:
 
 1. **CI** (`.github/workflows/ci.yml`) on push/PR → gofmt, `go vet`, version/schema consistency, govulncheck, `go test ./...` on Linux, Windows and macOS, a smoke collect per OS, the end-to-end `hostcheck` jobs above, and a cross-compiled build of the four release binaries
-2. **Nightly** (`.github/workflows/nightly.yml`) every night at 02:00 UTC and by hand → `hostcheck` on more runner images (Ubuntu 22.04 and 24.04, Windows Server 2022 and 2025) and more distros (Ubuntu 20.04 to 24.04, Debian 11 to 13, Rocky and Alma 8 and 9, Amazon Linux 2 and 2023, openSUSE Leap 15, Alpine 3.20 to 3.22) with images pulled fresh that night, and a smoke run of the latest published release binary after its SHA256SUMS check. A failed scheduled run opens one issue labelled `nightly` (later failures comment on it); the next green run closes it.
+2. **Nightly** (`.github/workflows/nightly.yml`) every night at 02:00 UTC and by hand → `hostcheck` on more runner images (Ubuntu 22.04 and 24.04, Windows Server 2022 and 2025) and more distros (Ubuntu 20.04 to 24.04, Debian 11 to 13, Rocky and Alma 8 and 9, Oracle Linux 8 to 10, Amazon Linux 2 and 2023, openSUSE Leap 15, Alpine 3.20 to 3.22) with images pulled fresh that night, and a smoke run of the latest published release binary after its SHA256SUMS check. A failed scheduled run opens one issue labelled `nightly` (later failures comment on it); the next green run closes it.
 3. **Release** (`.github/workflows/release.yml`) on tag `vX.Y.Z` → tests, builds four binaries, keyless-signs `SHA256SUMS`, verifies the signature in CI, publishes:
    - `openness-collector_X.Y.Z_linux_amd64` / `_linux_arm64`
    - `openness-collector_X.Y.Z_windows_amd64.exe` (no Authenticode)
