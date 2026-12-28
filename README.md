@@ -1,5 +1,7 @@
 # OpenNess Vulnerability Scanner: Collector
 
+> Part of **[openness](https://github.com/s4e-io/openness)**, the open source vulnerability scanner for Windows and Linux servers. Start there for the overview and the install script, and star that repository to follow the project.
+
 `openness-collector` is the local endpoint evidence collector of OpenNess Vulnerability
 Scanner. It reads the machine it runs on and writes one JSON evidence file (`.openness`)
 with the operating system, packages, applications, updates, services, processes, listening
