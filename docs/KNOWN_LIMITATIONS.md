@@ -6,11 +6,7 @@ Honest scope for assessors. A `collection.status=complete` result means selected
 
 ## Platforms actually tested
 
-| Host | Role | Notes |
-|---|---|---|
-| Ubuntu (aarch64 / arm64) | Linux lab | Primary Linux evidence path |
-| Windows Server 2022 (amd64) | WinRM lab | Primary Windows evidence path |
-| Ubuntu 22.04 Docker (arm64) | Linux smoke | When SSH lab is unreachable |
+See [Supported platforms](../README.md#supported-platforms) in the README. That table is the single list of native runners, container images and development lab hosts; this page does not keep a second copy.
 
 ## Cross-cutting
 
@@ -19,7 +15,7 @@ Honest scope for assessors. A `collection.status=complete` result means selected
 - **osquery is optional.** Native modules are primary.
 - Endpoint state is never modified (no update install, EULA accept, service start).
 - **APT highest-in-lists versions** come from parsing `/var/lib/apt/lists` only (`apt-get` / `apt-cache` are not executed). Stale lists: `lists_updated_at` (list file mtime) and `apt_update_success_at` (`/var/lib/apt/periodic/update-success-stamp` when present).
-- **Livepatch / snap / offline wsusscn2** are not in 0.5.0 batch-1; absent livepatch surfaces as `null` + gap in a later module.
+- **Livepatch, snap packages and offline `wsusscn2` catalogs are not read.** `kernel_inventory` reports the running kernel, architecture, loaded modules and reboot state, but not Livepatch patch state; `packages` covers dpkg, rpm and apk, but not snap; Windows update evidence comes from the local WUA/CBS state, not from an offline `wsusscn2` file.
 - **`software_inventory` catalog is small and host-scope only** (databases, web servers, OpenSSL, OpenSSH, Java). Entries marked `catalog_verified: false` (Oracle Database, SQL Server) follow vendor documentation and were not exercised on a real install. MongoDB on Linux is presence-only (no honest version string in `mongod`; use `packages`). Container roots are not scanned by this module yet.
 - **Oracle Database Release Update level** (`software_inventory`): the `bundlefcp_DBBP.xml` reader was checked on the Oracle Database Free 26ai image (23.26.4). The oneoff `inventory.xml` reader (`Database Release Update : ...`, Windows `Windows Database Bundle Patch : ...`) follows Oracle documentation and has not been seen on a real patched 19c or 21c home. Homes inside containers are not scanned (host root only). Only versions Oracle still lists in advisories are a target; 11g, 12c and 18c homes may be detected but their version strings were not checked. A home listed only in `oratab` whose directory does not exist is skipped. Grid Infrastructure homes are recognised by `crs/install/rootcrs.sh` or `bin/ohasd`, not by the `+ASM` SID. Process and port signals inside a container may be empty without `CAP_SYS_PTRACE` (exe links and other users' fds are unreadable).
 
